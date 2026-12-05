@@ -22,6 +22,8 @@ import { dayPlan, activeDeferrals } from '../shell/rhythm.js';
 import { BUILD } from '../shell/build.js';
 import { buildPreviewSession, previewTopicView, buildTestSession, testResults } from '../maths/school.js';
 import { lessonById, lessonLabel } from '../maths/content/lessons.js';
+import { needsPaper } from '../maths/written.js';
+import { scratchpad } from './scratchpad.js';
 import * as tts from '../tts.js';
 
 // ---------------------------------------------------------------- session build
@@ -350,8 +352,27 @@ function itemView(s) {
   attachGloss(promptEl, { topicId: item.topicId ?? null });
   card.append(h('div', { class: 'prompt-row' }, promptEl, speakerButton(q.prompt, { small: true })));
   if (q.svg) card.append(h('div', { class: 'vis', html: q.svg }));
-  const reexplain = reexplainRow(item);
-  if (reexplain) card.append(reexplain);
+
+  // The scratchpad (B12): out from the start on a question done on paper
+  // (maths/written.js), behind a button on every other one. It opens and
+  // closes in place, never through go(): a re-render would throw away the
+  // digits already typed on the pad and the working on the sheet. Closed and
+  // reopened, it is the same sheet with the same working.
+  // A number or fraction pad goes beside the sheet on the iPad (CSS); answer
+  // buttons stay below it, at the normal width.
+  const padSide = q.kind === 'num' || q.kind === 'frac';
+  const work = h('div', { class: 'work' + (padSide ? ' padside' : '') });
+  const sheetHost = h('div', { class: 'scratch-host' });
+  let sheet = null;
+  const paperBtn = h('button', { class: 'seg-alt reexplain', onclick: () => showPaper(true) }, '✏️ Scratchpad');
+  const showPaper = (open) => {
+    if (open && !sheet) sheet = scratchpad({ onHide: () => showPaper(false) });
+    sheetHost.replaceChildren(...(open ? [sheet] : []));
+    work.classList.toggle('with-paper', open);
+    wrap.classList.toggle('wide', open && padSide);
+    paperBtn.hidden = open;
+  };
+  card.append(h('div', { class: 'reexplain-row' }, reexplainButton(item), paperBtn));
 
   const state = { tries: 0, resolved: false };
   const feedback = h('div', { class: 'feedback' });
@@ -405,8 +426,10 @@ function itemView(s) {
   };
 
   const inputHost = h('div', { class: 'input-host' }, inputControl(q, submit));
-  card.append(inputHost);
+  work.append(sheetHost, inputHost);
+  card.append(work);
   wrap.append(card);
+  showPaper(needsPaper(q));
   return wrap;
 }
 
@@ -415,16 +438,15 @@ function itemView(s) {
 // items (a reviewed topic may be a week old); not in the diagnostic, whose
 // items belong to no topic. It costs no mastery: looking the method up is the
 // behaviour we want, and punishing it would only produce guessing.
-function reexplainRow(item) {
+function reexplainButton(item) {
   // A warm-up question re-opens its LESSON intro, not the whole topic lesson.
   const topic = item.lessonId ? previewTopicView(item.lessonId)
     : item.topicId ? topicById(item.topicId) : null;
   if (!topic?.explanation?.segments?.length) return null;
-  return h('div', { class: 'reexplain-row' },
-    h('button', {
-      class: 'seg-alt reexplain',
-      onclick: () => { tts.stop(); explanationSheet(topic); },
-    }, '📖 Show the explanation again'));
+  return h('button', {
+    class: 'seg-alt reexplain',
+    onclick: () => { tts.stop(); explanationSheet(topic); },
+  }, '📖 Show the explanation again');
 }
 
 function inputControl(q, submit) {

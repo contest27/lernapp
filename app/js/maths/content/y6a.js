@@ -12,6 +12,7 @@ import { num, tf, order, mcFrom, fmt, ri, pick, distinctInts, scenario, unambigu
 import { pvGrid, numberLine, barModel } from './vis.js';
 import { topics6aU3, topics6aU6 } from './y6a-u3u6.js';
 import { topics6aFrac } from './y6a-frac.js';
+import { onPaper } from '../written.js';
 
 const NAMES = ['Ava', 'Ben', 'Chloe', 'Dev', 'Emma', 'Finn', 'Grace', 'Hugo', 'Isla', 'Jack'];
 
@@ -338,11 +339,12 @@ const topics6aU1U2 = [
         }
         const whole = makeNum(rng, 4) + 2000;
         const part = ri(rng, 500, whole - 500);
-        return num('What is the missing part in the bar model?', whole - part, {
+        // A 4-digit column subtraction whose numbers sit in the picture.
+        return onPaper(num('What is the missing part in the bar model?', whole - part, {
           tier, svg: barModel(whole, [part, whole - part], { partLabels: [fmt(part), '?'], wholeLabel: fmt(whole) }),
           hint: 'Whole − known part = missing part.',
           explain: `${fmt(whole)} − ${fmt(part)} = ${fmt(whole - part)}.`,
-        });
+        }));
       }
       const stories = [
         (r) => {
@@ -476,7 +478,8 @@ const topics6aU1U2 = [
           });
         },
       ];
-      return scenario(rng, 'u02-multiply-t3', stories);
+      // Long multiplication in a story ("a fortnight" hides the 14).
+      return onPaper(scenario(rng, 'u02-multiply-t3', stories));
     },
   },
 
@@ -579,7 +582,8 @@ const topics6aU1U2 = [
           });
         },
       ];
-      return scenario(rng, 'u02-divide-t3', stories);
+      // Long division in a story; every one of them is.
+      return onPaper(scenario(rng, 'u02-divide-t3', stories));
     },
   },
 ];

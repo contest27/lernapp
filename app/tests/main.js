@@ -51,6 +51,8 @@ async function run() {
       y5bridge: await import('../js/maths/y5-bridge.js'),
       vis: await import('../js/maths/content/vis.js'),
       y5: await import('../js/maths/content/y5.js'),
+      written: await import('../js/maths/written.js'),
+      scratchpad: await import('../js/ui/scratchpad.js'),
       // English (Wordforge port)
       enVocab: await import('../js/english/engine/vocab.js'),
       enLevel: await import('../js/english/engine/level.js'),
@@ -850,6 +852,194 @@ async function run() {
     eq(Object.keys(slice.stars).length, 0, 'and completes no topic');
   });
 
+  // ==================== C4. SCRATCHPAD (B12, maths/written.js + ui/scratchpad.js) ====================
+
+  const fr = (n, d) => `<span class="frac"><b>${n}</b><i>${d}</i></span>`;
+
+  test('written: questions done on paper open the scratchpad by themselves', () => {
+    const { needsPaper } = mods.written;
+    const yes = [
+      ['num', 'Work out 6,866 + 8,973. Use the column method.'],
+      ['num', 'Work out 80,000 − 61,047.'], // exchanging across zeros
+      ['num', 'Work out 94,766 + 1,607 − 6,718.'],
+      ['num', 'Find the missing number: 3,451 + ? = 11,754'],
+      ['num', 'Work out 3,677 × 4.'],
+      ['num', 'Work out 32 × 18.'],
+      ['num', 'Work out 514 × 21 with long multiplication.'],
+      ['num', 'Work out 784 ÷ 4.'],
+      ['num', 'What is the <b>remainder</b> of 1,234 ÷ 24?'],
+      ['num', 'Work out 7.85 × 6.'],
+      ['num', 'Work out 6.48 ÷ 2.'],
+      ['mc', 'What is 5.47 × 4?'],
+      ['tf', 'Hugo says 6.81 × 7 = 47.67. Is Hugo right?'],
+      ['num', `Write ${fr(3, 8)} as a decimal. Use short division.`],
+      ['num', 'A museum had 14,687 visitors on Saturday and 9,390 on Sunday. How many more came on Saturday?'],
+      ['num', '127 scouts go camping. Each tent sleeps 6 scouts. How many tents must they take?'],
+      ['num', 'A hall has 34 rows with 46 chairs in each row. How many chairs are there?'],
+    ];
+    for (const [kind, prompt] of yes) ok(needsPaper({ kind, prompt }), 'should open: ' + prompt);
+  });
+
+  test('written: mental, estimating and reading questions only get the button', () => {
+    const { needsPaper } = mods.written;
+    const no = [
+      ['mc', 'Estimate 29,342 + 67,565 by rounding each number to the nearest thousand.'],
+      ['num', 'Use a mental trick: 8,239 + 2,999'],
+      ['num', 'Use a known fact: 34 × 50'],
+      ['mc', 'Which calculation <b>checks</b> that 12,919 − 4,207 = 8,712?'],
+      ['num', 'What is the value of the digit 7 in 4,573,210?'],
+      ['num', 'Round 34,567 to the nearest 1,000.'],
+      ['num', 'What number is 1,000 more than 45,678?'],
+      ['num', 'Write as one number: 2 million + 614 thousand + 195'],
+      ['num', 'Work out 4,500 + 3,200.'],
+      ['num', 'Work out 5.9 − 1.4'],
+      ['num', 'Work out 25 × 4.'],
+      ['num', 'Work out 40 × 18.'],
+      ['num', 'Work out 0.47 × 1,000'],
+      ['num', 'Find the missing number: □ × 1,000 = 3,520'],
+      ['num', 'Work out 72 ÷ 3.'],
+      ['num', 'Work out 4,500 ÷ 300'],
+      ['num', 'Work out 11 + 27 ÷ 3. Remember the order of operations.'],
+      ['num', 'What is 25% of 88?'],
+      ['num', 'What is the highest common factor (HCF) of 45 and 54?'],
+      ['num', 'Ava collects 1,600 stickers and Dev collects 4,300. How many stickers do they collect altogether?'],
+      ['num', `Find the missing number: ${fr(11, 12)} − □ = ${fr(7, 12)}`], // not "1112 − □ = 712"
+      ['frac', `Work out ${fr(5, 6)} + ${fr(5, 12)}`],
+      ['mc', 'Point P is at (3, -3). Translate it 6 left and 1 down. What are the new coordinates?'],
+      ['order', 'Put 34,567, 34,576 and 35,467 in order, smallest first.'],
+    ];
+    for (const [kind, prompt] of no) ok(!needsPaper({ kind, prompt }), 'should stay closed: ' + prompt);
+  });
+
+  test('written: content can say what the text cannot', () => {
+    const { needsPaper, onPaper, plainPrompt } = mods.written;
+    ok(needsPaper(onPaper({ kind: 'num', prompt: 'What is the missing part in the bar model?' })),
+      'the numbers of a bar model sit in the picture');
+    ok(!needsPaper(onPaper({ kind: 'num', prompt: 'Work out 6,866 + 8,973.' }, false)), 'and false wins too');
+    ok(!/1112/.test(plainPrompt(`${fr(11, 12)} of 360`)), 'a fraction never reads as one big number');
+    ok(!needsPaper(null), 'no question, no pad');
+  });
+
+  test('written: sweep — the written-method topics open it, fractions and estimates never do', () => {
+    const { needsPaper, plainPrompt } = mods.written;
+    const always = [
+      ['u02-addsub', [1, 3]], ['u02-multiply', [3]], ['u02-divide', [2, 3]],
+      ['u03-column', [1, 2, 3]], ['u07-written-mult', [1]], ['u07-long-mult', [2]], ['u07-dec-ops', [3]],
+    ];
+    for (const [id, tiers] of always) {
+      for (const tier of tiers) {
+        const r = makeRng(seedFromString('paper|' + id + tier));
+        for (let i = 0; i < 30; i++) {
+          const q = topicById(id).gen(r, tier);
+          ok(needsPaper(q), `${id} t${tier} should open: ${plainPrompt(q.prompt)}`);
+        }
+      }
+    }
+    // Short division by one digit: only a round dividend (2,800 ÷ 4) is left to
+    // the head.
+    const rd = makeRng(seedFromString('paper|u02-divide1'));
+    for (let i = 0; i < 40; i++) {
+      const q = topicById('u02-divide').gen(rd, 1);
+      const dividend = plainPrompt(q.prompt).match(/Work out ([\d,]+) ÷/)[1];
+      if (!needsPaper(q)) ok(mods.written.sigDigits(dividend) <= 2, 'u02-divide t1 should open: ' + q.prompt);
+    }
+    const r = makeRng(seedFromString('paper|bar'));
+    for (let i = 0; i < 40; i++) {
+      const q = topicById('u02-addsub').gen(r, 2);
+      if (/bar model/.test(q.prompt)) ok(needsPaper(q), 'the bar-model subtraction opens it');
+    }
+    for (const t of allTopics) {
+      for (const tier of [1, 2, 3]) {
+        const rr = makeRng(seedFromString('paper|all|' + t.id + tier));
+        for (let i = 0; i < 12; i++) {
+          const q = t.gen(rr, tier);
+          if (q.kind === 'frac') ok(!needsPaper(q), `${t.id}: a fraction question opened it`);
+          if (/^\s*Estimate/i.test(plainPrompt(q.prompt))) ok(!needsPaper(q), `${t.id}: an estimate opened it`);
+        }
+      }
+    }
+  });
+
+  // A stroke the way the iPad sends one: down, a few moves, up.
+  const stroke = (canvas, pts, { id = 1, type = 'touch' } = {}) => {
+    const r = canvas.getBoundingClientRect();
+    const ev = (name, [x, y]) => canvas.dispatchEvent(new PointerEvent(name, {
+      pointerId: id, pointerType: type, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true,
+    }));
+    ev('pointerdown', pts[0]);
+    for (const p of pts.slice(1)) ev('pointermove', p);
+    ev('pointerup', pts.at(-1));
+  };
+  const inked = (canvas) => {
+    const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
+    return false;
+  };
+
+  test('scratchpad: writing, Undo, Clear and Undo again', () => {
+    const { scratchpad, SQUARE } = mods.scratchpad;
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:0;top:0;width:400px;opacity:0;pointer-events:none';
+    document.body.append(box);
+    try {
+      let hidden = false;
+      const el = scratchpad({ onHide: () => { hidden = true; } });
+      box.append(el);
+      const pad = el.scratch;
+      pad.fit(); // the ResizeObserver would do this a frame later
+      eq(el.querySelector('.scratch-paper').style.backgroundSize, `${SQUARE}px ${SQUARE}px`, 'squares come from SQUARE');
+      ok(pad.blank() && !inked(pad.canvas), 'a new sheet is empty');
+
+      stroke(pad.canvas, [[20, 20], [40, 30], [60, 60], [80, 70]]);
+      eq(pad.log.length, 1, 'one stroke');
+      eq(pad.log[0].kind, 'ink');
+      ok(pad.log[0].pts.length >= 3, 'the points of the stroke are kept');
+      ok(inked(pad.canvas) && !pad.blank(), 'and it shows');
+
+      pad.undo();
+      ok(pad.blank() && !inked(pad.canvas), 'Undo takes it away');
+
+      stroke(pad.canvas, [[30, 30], [90, 90]]);
+      pad.clear();
+      ok(pad.blank() && !inked(pad.canvas), 'Clear empties the sheet');
+      pad.undo();
+      ok(!pad.blank() && inked(pad.canvas), 'and a mistaken Clear can be undone');
+
+      pad.setTool('rubber');
+      stroke(pad.canvas, [[30, 30], [90, 90]]);
+      eq(pad.log.at(-1).kind, 'rubber', 'the rubber is a stroke of its own');
+      pad.setTool('ink');
+
+      el.querySelector('.scratch-btn.hide').click();
+      ok(hidden, 'Hide hands back to the question screen');
+    } finally {
+      box.remove();
+    }
+  });
+
+  test('scratchpad: once a pencil has written, the hand on the glass does not', () => {
+    const { scratchpad } = mods.scratchpad;
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:0;top:0;width:400px;opacity:0;pointer-events:none';
+    document.body.append(box);
+    try {
+      const el = scratchpad();
+      box.append(el);
+      const pad = el.scratch;
+      pad.fit();
+      stroke(pad.canvas, [[10, 10], [50, 50]], { id: 1, type: 'touch' });
+      eq(pad.log.length, 1, 'a finger writes while no pencil has');
+      stroke(pad.canvas, [[60, 10], [100, 50]], { id: 2, type: 'pen' });
+      eq(pad.log.length, 2, 'the pencil writes');
+      ok(pad.log[1].width < pad.log[0].width, 'and writes finer than a finger');
+      stroke(pad.canvas, [[10, 100], [80, 120]], { id: 3, type: 'touch' });
+      eq(pad.log.length, 2, 'a touch after the pencil is the palm, not writing');
+      ok(!el.querySelector('.scratch-btn.hide'), 'no Hide button without somewhere to go back to');
+    } finally {
+      box.remove();
+    }
+  });
+
   // ==================== D. HUB STORAGE (fresh — pins the shell's design) ====================
 
   test('storage: defaultState shape', () => {
@@ -1001,6 +1191,7 @@ async function run() {
       "'./js/ui/lesson.js'", "'./js/ui/gloss.js'", "'./js/ui/explain.js'", "'./js/ui/buddy.js'",
       "'./js/qa/tutor.js'", "'./js/qa/endpoint.js'", "'./js/tts.js'", "'./js/ui/map.js'", "'./js/ui/map-scene.js'",
       "'./js/ui/svg.js'", "'./js/shell/rhythm.js'", "'./js/maths/y5-bridge.js'",
+      "'./js/maths/written.js'", "'./js/ui/scratchpad.js'",
       "'./js/english/engine/level.js'", "'./js/english/engine/story.js'", "'./js/english/engine/vocab.js'",
       "'./js/english/content/story-index.js'",
       "'./js/english/qa/claude.js'", "'./js/english/qa/genie.js'", "'./js/english/qa/gloss.js'", "'./js/english/qa/talk.js'",

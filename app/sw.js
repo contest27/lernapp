@@ -3,7 +3,7 @@
 
 // MUST match BUILD in app/js/shell/build.js — the app compares it against the
 // stamp on a stored session, and the test suite fails if the two drift apart.
-const CACHE_VERSION = 'lernapp-v21';
+const CACHE_VERSION = 'lernapp-v22';
 
 // English (Wordforge) chapter narration MP3s live in their own long-lived
 // cache that SURVIVES CACHE_VERSION bumps: they are addressed by chapter
@@ -31,6 +31,7 @@ const ASSETS = [
   './js/shell/build.js',
   './js/maths/y5-bridge.js',
   './js/maths/school.js',
+  './js/maths/written.js',
   './js/ui/home.js',
   './js/ui/parent.js',
   './js/ui/today.js',
@@ -46,6 +47,7 @@ const ASSETS = [
   './js/ui/gloss.js',
   './js/ui/explain.js',
   './js/ui/checkin.js',
+  './js/ui/scratchpad.js',
   './js/qa/tutor.js',
   './js/qa/endpoint.js',
   './js/tts.js',

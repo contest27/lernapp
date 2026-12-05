@@ -25,6 +25,7 @@
 import { num, tf, mcFrom, frac, order, fr, fmt, money, scenario, ri, pick, shuffle } from './gen.js';
 import { pvChart, hundredSquare, barModel } from './vis.js';
 import { gcd } from './y6a-frac.js';
+import { onPaper } from '../written.js';
 
 // ------------------------------------------------------------------ helpers
 
@@ -436,7 +437,9 @@ export const topics6b = [
             explain: `${dec(len)} m is ${each * pieces} hundredths of a metre. ${each * pieces} ÷ ${pieces} = ${each}, so each piece is ${dec(ans)} m.` });
         },
       ];
-      return scenario(rng, 'u07-dec-ops-t3', stories);
+      // Short division and column multiplication of money and lengths; the
+      // story does not always print both numbers in a way the text rules see.
+      return onPaper(scenario(rng, 'u07-dec-ops-t3', stories));
     },
   },
 

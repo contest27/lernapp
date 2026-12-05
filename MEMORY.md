@@ -176,6 +176,26 @@ Project-scope memory. Cross-project lessons go to `~/.claude/MEMORY.md`.
     whole and fraction in `<span class="mixed">` (CSS nowrap); the text inside
     is unchanged, so option comparisons and stripped answers are too.
 
+- **2026-12-05 — B12: a scratchpad for written calculations.** Sebastian:
+  Severin should be able to do the long sums in writing. His choices: squared
+  paper, freehand (finger or pencil), and he sets the calculation out himself;
+  open by itself on written-method questions, a "✏️ Scratchpad" button on all
+  others. `ui/scratchpad.js` is a canvas over CSS squares (36 px, about 8 mm):
+  Pencil, Rubber, Undo, Clear (undoable), Hide; after a pencil has written,
+  touches are ignored (palm). Nothing is stored. On the iPad the number or
+  fraction pad sits beside the sheet; MC/TF and phones stack it at 8 squares.
+  It opens and closes in place, never via `go()`, so typed digits and working
+  survive.
+  - **[LEARN:content] "Written" is read off the prompt** (`maths/written.js`,
+    `needsPaper`), because the Y5 review topics are verbatim copies and cannot
+    carry a flag. The rules were fitted to a sweep of every generator; Y6
+    content overrides with `onPaper(q)` where the numbers sit in a picture or a
+    word hides one ("a fortnight"). A new topic with a written method needs a
+    look at the sweep test, not a new rule by default.
+  - **[LEARN:content] A fraction's text runs its digits together** (11/12
+    reads "1112" in `textContent`). Anything that reads numbers out of a prompt
+    must replace `.frac` spans first, as `plainPrompt()` does.
+
 ## Learnings
 
 - (Inherited, still binding here: `Object.assign` on nested state drops new
