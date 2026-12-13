@@ -279,31 +279,79 @@ export function testLessons(unit) {
   return lessonsOfUnit(unit).filter((l) => previewOf(l.id)).map((l) => l.id);
 }
 
-// The test round as a session. Full round: one question per lesson of the unit
-// at the standard tier, shuffled the way a test mixes them (Unit 4: eleven, the
-// usual sitting). With `lessonIds`: the "tricky ones" round, two questions per
-// lesson, easy then standard, in book order.
-export function buildTestSession(slice, today, rng, unit, lessonIds = null) {
+// The big test prep (B13, 2026-12-13): the Unit 5 test came a week late after
+// Severin was ill, and the evening before it Sebastian wanted a long round for
+// the car, beside the normal one. Part 1 goes through the unit lesson by lesson
+// (easy, then standard; the lesson is named); part 2 is a mixed test: every
+// lesson once more, plus test-style word problems from each topic's tier 3.
+export const LONG_PART1_TIERS = [1, 2];
+export const LONG_WORD_PROBLEMS = 2; // per topic of the unit
+export const WORD_PROBLEM_TIER = 3;
+
+// The topics a unit's lessons belong to, each with its last lesson — a word
+// problem of the topic is booked there, so the summary counts it per lesson.
+function unitTopics(unit) {
+  const last = new Map();
+  for (const id of testLessons(unit)) last.set(previewOf(id).lesson.topicId, id);
+  return [...last].map(([topicId, lessonId]) => ({ topicId, lessonId }));
+}
+
+// How many questions the big test prep of a unit has (Unit 5: 18 + 9 + 4 = 31).
+export function longTestCount(unit) {
+  const n = testLessons(unit).length;
+  return n * LONG_PART1_TIERS.length + n + unitTopics(unit).length * LONG_WORD_PROBLEMS;
+}
+
+// The question specs of a round: { id, tier, section, topic? }.
+function testSpecs(rng, unit, lessonIds, long) {
   const specs = [];
   if (lessonIds?.length) {
     for (const id of lessonIds) for (const tier of TRICKY_TIERS) specs.push({ id, tier });
-  } else {
-    for (const id of shuffle(rng, testLessons(unit))) specs.push({ id, tier: TEST_TIER });
+    return specs;
   }
+  const lessons = testLessons(unit);
+  if (!long) {
+    for (const id of shuffle(rng, lessons)) specs.push({ id, tier: TEST_TIER });
+    return specs;
+  }
+  for (const id of lessons) for (const tier of LONG_PART1_TIERS) specs.push({ id, tier, section: 1 });
+  const mixed = lessons.map((id) => ({ id, tier: TEST_TIER, section: 2 }));
+  for (const { topicId, lessonId } of unitTopics(unit)) {
+    for (let i = 0; i < LONG_WORD_PROBLEMS; i++) {
+      mixed.push({ id: lessonId, tier: WORD_PROBLEM_TIER, section: 2, topic: topicId });
+    }
+  }
+  return specs.concat(shuffle(rng, mixed));
+}
+
+// The test round as a session. Full round: one question per lesson of the unit
+// at the standard tier, shuffled the way a test mixes them (Unit 4: eleven, the
+// usual sitting). With `lessonIds`: the "tricky ones" round, two questions per
+// lesson, easy then standard, in book order. With `long`: the big test prep.
+export function buildTestSession(slice, today, rng, unit, lessonIds = null, { long = false } = {}) {
+  const tricky = !!lessonIds?.length;
+  const specs = testSpecs(rng, unit, lessonIds, long && !tricky);
   const seen = [];
-  const items = specs.map(({ id, tier }) => {
+  const items = specs.map(({ id, tier, section, topic }) => {
     const p = previewOf(id);
-    let q = p.gen(rng, tier);
-    for (let i = 0; i < 4 && seen.includes(q.prompt); i++) q = p.gen(rng, tier);
+    // A word problem comes from the topic's own generator, the rest from the lesson's.
+    const fn = topic ? (r, t) => topicById(topic).gen(r, t) : p.gen;
+    let q = fn(rng, tier);
+    for (let i = 0; i < 6 && seen.includes(q.prompt); i++) q = fn(rng, tier);
     seen.push(q.prompt);
-    return { q, topicId: p.lesson.topicId, lessonId: id, part: 'practice', tag: 'test' };
+    return {
+      q, topicId: topic ?? p.lesson.topicId, lessonId: id, part: 'practice', tag: 'test',
+      ...(section ? { section } : {}),
+      ...(topic ? { word: true } : {}),
+    };
   });
   return {
     day: today,
     build: BUILD,
     kind: 'test',
     testUnit: unit,
-    tricky: !!lessonIds?.length,
+    tricky,
+    ...(long && !tricky ? { long: true } : {}),
     lessonIds: [...new Set(specs.map((s) => s.id))],
     newTopic: null,
     phase: 'items',

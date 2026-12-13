@@ -89,7 +89,11 @@ export function applySessionEnd(state, s, today) {
     // A tomorrow's-lesson round (maths/school.js) names the lesson it prepared.
     ...(s.lessonId ? { lesson: s.lessonId } : {}),
     // A test-practice round names its unit and the lessons still to practise (B11).
-    ...(s.kind === 'test' ? { unit: s.testUnit, weak: weakLessons(s), ...(s.tricky ? { tricky: true } : {}) } : {}),
+    ...(s.kind === 'test' ? {
+      unit: s.testUnit, weak: weakLessons(s),
+      ...(s.tricky ? { tricky: true } : {}),
+      ...(s.long ? { long: true } : {}), // the big test prep (B13)
+    } : {}),
   };
 
   if (s.focus && s.kind === 'focus-review') {

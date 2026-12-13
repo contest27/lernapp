@@ -85,6 +85,8 @@ B10 Unit 8 Percentages ✓ (2026-11-10; topics in `y6b.js`, warm-ups `y6b-lesson
 B11 unit test practice ✓ (2026-11-17; test day entered by child or parent, one question
 per lesson of the unit, per-lesson result, "tricky ones" round) →
 B12 scratchpad ✓ (2026-12-05; squared paper beside the pad, open by itself on
-written-method questions via `maths/written.js`, a button on all others) —
+written-method questions via `maths/written.js`, a button on all others) →
+B13 big test prep ✓ (2026-12-13; a long round beside the test practice: every lesson
+twice in book order, then a mixed test with word problems; Unit 5: 31 questions) —
 open: Units 9–12 (6B) and 6C; each 6B unit is about two school weeks of class time.
 Plan of record: `~/.claude/plans/inherited-crafting-lantern.md`.

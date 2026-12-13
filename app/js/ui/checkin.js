@@ -17,7 +17,7 @@ import {
 } from '../maths/content/lessons.js';
 import {
   applyCheckin, checkinDue, predictedLesson, isSchoolDay, planPreview, lessonsDone,
-  activeTest, setTest, clearTest, testLessons, testUnitDefault, weekday,
+  activeTest, setTest, clearTest, testLessons, testUnitDefault, weekday, longTestCount,
 } from '../maths/school.js';
 import {
   startOrResumePreview, startOrResumeTest, openRound, isPreviewRound, isTestRound,
@@ -278,8 +278,15 @@ function choiceEl({ icon, title, sub, status, onclick }) {
 // he picks one (Sebastian, 2026-11-18: it must not slide him into the test).
 function testTodayCard(slice, today, test, card) {
   const testOpen = openRound(slice, isTestRound(test.unit));
-  const testsToday = slice.history.filter((e) => e.day === today && e.kind === 'test');
-  const lastWeak = testsToday.at(-1)?.weak ?? [];
+  const allToday = slice.history.filter((e) => e.day === today && e.kind === 'test');
+  const testsToday = allToday.filter((e) => !e.long);
+  const longOpen = openRound(slice, isTestRound(test.unit, null, { long: true }));
+  const longToday = allToday.some((e) => e.long);
+  // The tricky ones of whichever round he finished last, the big one included;
+  // not offered while that same kind of round is open again.
+  const lastEntry = allToday.at(-1);
+  const lastWeak = lastEntry?.weak ?? [];
+  const lastKindOpen = lastEntry?.long ? longOpen : testOpen;
   const n = testLessons(test.unit).length;
   const plan = planPreview(slice, today, makeRng(seedFromString(today)));
   const previewOpen = openRound(slice, isPreviewRound);
@@ -294,7 +301,7 @@ function testTodayCard(slice, today, test, card) {
     title: `Practise for the Unit ${test.unit} test`,
     sub: `${n} questions, one from every lesson of ${unitById(test.unit).title}`,
     status: testOpen ? 'Part-way through — continue ▶'
-      : testsToday.length ? (lastWeak.length ? '✅ Done today — again ▶' : '✅ Done today, all right first time — again ▶')
+      : testsToday.length ? (testsToday.at(-1).weak?.length ? '✅ Done today — again ▶' : '✅ Done today, all right first time — again ▶')
         : 'Start ▶',
     onclick: () => startOrResumeTest(test.unit),
   }));
@@ -310,7 +317,17 @@ function testTodayCard(slice, today, test, card) {
   }
   card.append(choices);
 
-  if (!testOpen && lastWeak.length) {
+  // The big test prep (B13): the long round for the evening before or the car,
+  // below the two everyday choices.
+  card.append(h('div', { class: 'choices' }, choiceEl({
+    icon: '📚',
+    title: 'Big test prep',
+    sub: `${longTestCount(test.unit)} questions: every lesson twice, then a mixed test with word problems. Stop any time — it waits for you.`,
+    status: longOpen ? 'Part-way through — continue ▶' : longToday ? '✅ Done today — again ▶' : 'Start ▶',
+    onclick: () => startOrResumeTest(test.unit, null, { long: true }),
+  })));
+
+  if (!lastKindOpen && lastWeak.length) {
     card.append(h('button', { class: 'btn subtle wide', onclick: () => startOrResumeTest(test.unit, lastWeak) },
       `📝 Practise the tricky ones from the test practice (${lastWeak.length}) ▶`));
   }
@@ -332,7 +349,9 @@ registerScreen('testdate', (params) => {
   const back = () => go(p.parent ? 'parent' : 'today');
   const current = slice.school.test;
   const def = testUnitDefault(slice) ?? 1;
-  const units = [def, def - 1].filter((u) => u >= 1 && testLessons(u).length);
+  // The current unit and the two before it: a test can come late, after the
+  // class has moved on (the Unit 5 test, put back a week, 2026-12-14).
+  const units = [def, def - 1, def - 2].filter((u) => u >= 1 && testLessons(u).length);
   const unit = p.unit ?? current?.unit ?? units[0] ?? def;
 
   const wrap = h('div', { class: 'screen' });

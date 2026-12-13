@@ -34,6 +34,12 @@ Severin can write the calculation out on the iPad instead of doing it in his hea
   Hide/reopen keeps the drawing and the typed "25", wrong answer keeps the working),
   1024×768 (everything on screen), 375×812 (stacked), MC and fraction questions.
   The only console errors are `/api/health` 404s, expected without the Pages server.
+- Committed `a6cceb2`, pushed to `main` (Sebastian's go-ahead). Cloudflare Pages check on
+  the commit: success, 2026-12-05 22:18 UTC. The live site sits behind Cloudflare Access,
+  so `sw.js` could not be read from here; v22 reaches the iPad at its next app start.
+- Push note: plain `git push` hung on a Git Credential Manager prompt; pushing with
+  `env -u GITHUB_TOKEN git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`
+  uses the contest27 keyring login and goes through at once.
 
 ## Open
 

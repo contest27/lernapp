@@ -103,7 +103,7 @@ registerScreen('parent', () => {
   for (const s of items) {
     const label = s.kind === 'diagnostic' ? 'Warm-up check'
       : s.kind === 'preview' && s.lesson ? `Ready for ${lessonLabel(s.lesson)}`
-      : s.kind === 'test' ? `Unit ${s.unit} test practice${s.tricky ? ' (tricky ones)' : ''}`
+      : s.kind === 'test' ? `Unit ${s.unit} ${s.long ? 'big test prep' : 'test practice'}${s.tricky ? ' (tricky ones)' : ''}`
         + (s.weak?.length ? ` — practise more: ${s.weak.map((id) => 'L' + (lessonById(id)?.n ?? '?')).join(', ')}` : ' — all right first time')
       : s.topicId ? (topicById(s.topicId)?.shortTitle ?? s.topicId) : 'Review';
     hist.append(h('div', { class: 'hrow' },

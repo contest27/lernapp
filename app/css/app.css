@@ -473,6 +473,7 @@ h1, h2, h3 { margin: 0 0 8px; }
 .test-l { font-weight: 800; color: var(--brand-dark); min-width: 2.2em; }
 .test-t { flex: 1; font-weight: 600; }
 .test-note { font-size: 0.8rem; font-weight: 800; color: #92400e; white-space: nowrap; }
+.test-row.solid .test-note { color: var(--muted); } /* "3 of 3" on a lesson he has (B13) */
 .ci-change { display: block; margin: 12px auto 0; background: none; color: var(--brand-dark); font-weight: 700; font-size: 0.92rem; text-decoration: underline; min-height: 44px; }
 
 /* ================================================================ English

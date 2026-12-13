@@ -128,10 +128,12 @@ export function openRound(slice, match) {
 }
 
 export const isPreviewRound = (s) => s.kind === 'preview';
-export function isTestRound(unit, lessonIds = null) {
+// Three test rounds can be open at once — the full one, the big test prep (B13)
+// and a tricky-ones round — and each parks and resumes on its own.
+export function isTestRound(unit, lessonIds = null, { long = false } = {}) {
   const key = lessonIds ? [...lessonIds].sort().join() : null;
   return (s) => s.kind === 'test' && s.testUnit === unit
-    && (key ? !!s.tricky && [...s.lessonIds].sort().join() === key : !s.tricky);
+    && (key ? !!s.tricky && [...s.lessonIds].sort().join() === key : !s.tricky && !!s.long === long);
 }
 
 // The class-tracker round (maths/school.js): tomorrow's lesson, plus today's
@@ -147,12 +149,12 @@ export function startOrResumePreview() {
 }
 
 // The unit-test practice round (B11): the whole unit, or with `lessonIds` the
-// short round on the lessons that went wrong.
-export function startOrResumeTest(unit, lessonIds = null) {
-  takeRound(cur(), isTestRound(unit, lessonIds), () => {
+// short round on the lessons that went wrong, or with `long` the big test prep.
+export function startOrResumeTest(unit, lessonIds = null, { long = false } = {}) {
+  takeRound(cur(), isTestRound(unit, lessonIds, { long }), () => {
     const today = dayKey();
-    const rng = makeRng(seedFromString(today + '|test|' + unit + '|' + Date.now()));
-    return buildTestSession(cur(), today, rng, unit, lessonIds);
+    const rng = makeRng(seedFromString(today + '|test|' + unit + (long ? '|long|' : '|') + Date.now()));
+    return buildTestSession(cur(), today, rng, unit, lessonIds, { long });
   });
   store.save();
   go('session');
@@ -336,6 +338,12 @@ function itemView(s) {
     wrap.append(h('div', { class: 'review-tag' }, '🔁 ' + topicById(item.topicId).shortTitle));
   } else if (item.tag === 'catchup') {
     wrap.append(h('div', { class: 'review-tag' }, `📒 Today's pages · ${lessonById(item.lessonId)?.title ?? ''}`));
+  } else if (item.tag === 'test' && item.section === 1) {
+    // Big test prep, part 1: going through the unit, so the lesson is named.
+    const l = lessonById(item.lessonId);
+    wrap.append(h('div', { class: 'review-tag' }, `📚 Part 1 of 2 · L${l?.n ?? ''} ${l?.title ?? ''}`));
+  } else if (item.tag === 'test' && item.section === 2) {
+    wrap.append(h('div', { class: 'review-tag' }, '📚 Part 2 of 2 · Mixed, like the test'));
   } else if (item.tag === 'test') {
     // The lesson is not named here — in the test it is not either. The summary names it.
     wrap.append(h('div', { class: 'review-tag' }, `📝 Test practice · Unit ${s.testUnit}`));
@@ -439,8 +447,9 @@ function itemView(s) {
 // items belong to no topic. It costs no mastery: looking the method up is the
 // behaviour we want, and punishing it would only produce guessing.
 function reexplainButton(item) {
-  // A warm-up question re-opens its LESSON intro, not the whole topic lesson.
-  const topic = item.lessonId ? previewTopicView(item.lessonId)
+  // A warm-up question re-opens its LESSON intro, not the whole topic lesson;
+  // a word problem of the big test prep (B13) spans the topic, so it opens that.
+  const topic = item.lessonId && !item.word ? previewTopicView(item.lessonId)
     : item.topicId ? topicById(item.topicId) : null;
   if (!topic?.explanation?.segments?.length) return null;
   return h('button', {
@@ -521,8 +530,8 @@ function endItems(s) {
 function testSummary(s, card) {
   const rows = testResults(s);
   const weak = rows.filter((r) => !r.solid).map((r) => r.lessonId);
-  card.append(h('div', { class: 'big-emoji' }, '📝'),
-    h('h1', {}, s.tricky ? 'Tricky ones done!' : 'Test practice done!'),
+  card.append(h('div', { class: 'big-emoji' }, s.long ? '📚' : '📝'),
+    h('h1', {}, s.tricky ? 'Tricky ones done!' : s.long ? 'Big test prep done!' : 'Test practice done!'),
     h('p', { class: 'sum-line' }, `Unit ${s.testUnit} · ${s.summary.practice.ok} of ${s.summary.practice.total} first try`));
   const list = h('div', { class: 'test-rows' });
   for (const r of rows) {
@@ -531,7 +540,12 @@ function testSummary(s, card) {
       h('span', { class: 'test-mark' }, r.solid ? '✓' : '↻'),
       h('span', { class: 'test-l' }, `L${l.n}`),
       h('span', { class: 'test-t' }, l.title),
-      h('span', { class: 'test-note' }, r.solid ? '' : 'practise more')));
+      // With several questions per lesson (tricky round, big test prep) the
+      // count says how close it was; one question per lesson needs none.
+      h('span', { class: 'test-note' }, [
+        r.total > 1 ? `${r.ok} of ${r.total}` : '',
+        r.solid ? '' : 'practise more',
+      ].filter(Boolean).join(' · '))));
   }
   card.append(list);
   if (weak.length) {

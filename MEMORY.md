@@ -196,6 +196,17 @@ Project-scope memory. Cross-project lessons go to `~/.claude/MEMORY.md`.
     reads "1112" in `textContent`). Anything that reads numbers out of a prompt
     must replace `.frac` spans first, as `plainPrompt()` does.
 
+- **2026-12-13 — B13: big test prep.** The Unit 5 test was put back a week
+  (Severin ill) to Monday 14 Dec; Sebastian wanted a long round for the car,
+  more than the usual one-per-lesson round, as an extra. A third choice on the
+  test card: part 1 goes through the unit lesson by lesson (2 per lesson, tiers
+  1 and 2, the lesson named), part 2 is a mixed test (every lesson once at tier
+  2, plus 2 tier-3 word problems per topic, booked to the topic's last lesson).
+  Unit 5: 31 questions; Unit 4 would be 39. Normal practice mechanics; it parks
+  and resumes apart from the normal round (`isTestRound(unit, null, { long })`).
+  The test-date screen now offers the current unit and the two before it, so a
+  test that comes after the class has moved on can still be entered.
+
 ## Learnings
 
 - (Inherited, still binding here: `Object.assign` on nested state drops new

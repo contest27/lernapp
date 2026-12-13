@@ -852,6 +852,63 @@ async function run() {
     eq(Object.keys(slice.stars).length, 0, 'and completes no topic');
   });
 
+  // ---- big test prep (B13) ----
+
+  test('big test prep: every lesson twice in book order, then a mixed test with word problems', () => {
+    const slice = trackerSlice();
+    const lessons = mods.lessons.lessonsOfUnit(5).map((l) => l.id);
+    eq(S.longTestCount(5), 31, 'Unit 5: 18 + 9 + 4');
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = S.buildTestSession(slice, dayKeyToday(), makeRng(seed), 5, null, { long: true });
+      eq([s.kind, s.testUnit, s.long, s.tricky], ['test', 5, true, false]);
+      eq(s.items.length, 31);
+      const p1 = s.items.slice(0, 18), p2 = s.items.slice(18);
+      ok(p1.every((i) => i.section === 1) && p2.every((i) => i.section === 2), 'two parts, in order');
+      eq(p1.map((i) => [i.lessonId, i.q.tier]), lessons.flatMap((id) => [[id, 1], [id, 2]]), 'part 1: book order, easy then standard');
+      const plain = p2.filter((i) => !i.word), word = p2.filter((i) => i.word);
+      eq(plain.map((i) => i.lessonId).sort(), lessons, 'part 2: every lesson once');
+      ok(plain.every((i) => i.q.tier === S.TEST_TIER), 'at the standard tier');
+      eq(word.length, 4, 'two word problems per topic');
+      eq(word.map((i) => i.topicId).sort(), ['u05-frac-amount', 'u05-frac-amount', 'u05-mult-div-frac', 'u05-mult-div-frac']);
+      ok(word.every((i) => i.q.tier === S.WORD_PROBLEM_TIER), 'from the topic\'s tier 3');
+      eq([...new Set(word.map((i) => i.lessonId))].sort(), ['u05-l07', 'u05-l09'], 'booked to the topic\'s last lesson');
+      ok(s.items.every((i) => i.tag === 'test' && i.part === 'practice'));
+      eq(new Set(s.items.map((i) => i.q.prompt)).size, 31, `seed ${seed}: no question twice`);
+      for (const it of s.items) ok(checkAnswer(it.q, correctInput(it.q)).ok, `${it.lessonId}: rejects its own answer`);
+      ok(mods.session.isResumable(s));
+    }
+    const u4 = S.buildTestSession(slice, dayKeyToday(), makeRng(1), 4, null, { long: true });
+    eq([u4.items.length, S.longTestCount(4)], [39, 39], 'Unit 4: 22 + 11 + 6');
+    const tricky = S.buildTestSession(slice, dayKeyToday(), makeRng(1), 5, ['u05-l03'], { long: true });
+    ok(!tricky.long && tricky.items.length === 2, 'a tricky round stays a tricky round');
+  });
+
+  test('big test prep: parks and resumes apart from the normal round; results and history', () => {
+    const slice = trackerSlice();
+    S.applyCheckin(slice, dayKeyToday(), { lesson: 'u05-l09', finished: true });
+    const Ss = mods.session;
+    const isLong = Ss.isTestRound(5, null, { long: true });
+    const normal = Ss.takeRound(slice, Ss.isTestRound(5), () => S.buildTestSession(slice, dayKeyToday(), makeRng(1), 5));
+    normal.idx = 4;
+    const big = Ss.takeRound(slice, isLong, () => S.buildTestSession(slice, dayKeyToday(), makeRng(2), 5, null, { long: true }));
+    ok(big.long && slice.parkedSession === normal, 'the normal round waits');
+    ok(!Ss.isTestRound(5)(big) && !isLong(normal), 'the two never stand in for each other');
+    ok(!isLong(S.buildTestSession(slice, dayKeyToday(), makeRng(3), 5, ['u05-l01'])), 'nor a tricky round');
+    big.idx = 20;
+    eq(Ss.takeRound(slice, Ss.isTestRound(5), () => { throw new Error('must not rebuild'); }).idx, 4);
+    eq(Ss.openRound(slice, isLong).idx, 20, 'the big one continues at question 21');
+
+    // Results: several questions per lesson; one slip makes the lesson "practise more".
+    big.results = big.items.map((i, k) => ({ part: i.part, topicId: i.topicId, lessonId: i.lessonId, ok: !(i.lessonId === 'u05-l05' && k < 18 && i.q.tier === 1) }));
+    const rows = S.testResults(big);
+    eq(rows.find((r) => r.lessonId === 'u05-l05').total, 3);
+    eq(rows.find((r) => r.lessonId === 'u05-l09').total, 5, 'two in part 1, one in part 2, two word problems');
+    eq(S.weakLessons(big), ['u05-l05']);
+    mods.focus.applySessionEnd(slice, big, dayKeyToday());
+    const e = slice.history.at(-1);
+    eq([e.kind, e.unit, e.long, e.weak, e.total], ['test', 5, true, ['u05-l05'], 31]);
+  });
+
   // ==================== C4. SCRATCHPAD (B12, maths/written.js + ui/scratchpad.js) ====================
 
   const fr = (n, d) => `<span class="frac"><b>${n}</b><i>${d}</i></span>`;
