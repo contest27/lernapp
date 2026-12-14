@@ -17,7 +17,7 @@ import {
 } from '../maths/content/lessons.js';
 import {
   applyCheckin, checkinDue, predictedLesson, isSchoolDay, planPreview, lessonsDone,
-  activeTest, setTest, clearTest, testLessons, testUnitDefault, weekday, longTestCount,
+  activeTest, setTest, clearTest, testLessons, testUnitDefault, weekday, longTestCount, longPerLesson,
 } from '../maths/school.js';
 import {
   startOrResumePreview, startOrResumeTest, openRound, isPreviewRound, isTestRound,
@@ -322,7 +322,7 @@ function testTodayCard(slice, today, test, card) {
   card.append(h('div', { class: 'choices' }, choiceEl({
     icon: '📚',
     title: 'Big test prep',
-    sub: `${longTestCount(test.unit)} questions: every lesson twice, then a mixed test with word problems. Stop any time — it waits for you.`,
+    sub: `${longTestCount(test.unit)} questions: every lesson ${times(longPerLesson(test.unit))}, then a mixed test with word problems. Stop any time — it waits for you.`,
     status: longOpen ? 'Part-way through — continue ▶' : longToday ? '✅ Done today — again ▶' : 'Start ▶',
     onclick: () => startOrResumeTest(test.unit, null, { long: true }),
   })));
@@ -349,10 +349,12 @@ registerScreen('testdate', (params) => {
   const back = () => go(p.parent ? 'parent' : 'today');
   const current = slice.school.test;
   const def = testUnitDefault(slice) ?? 1;
-  // The current unit and the two before it: a test can come late, after the
-  // class has moved on (the Unit 5 test, put back a week, 2026-12-14).
-  const units = [def, def - 1, def - 2].filter((u) => u >= 1 && testLessons(u).length);
-  const unit = p.unit ?? current?.unit ?? units[0] ?? def;
+  // The units around the class's current one, newest first: a test can come
+  // late, after the class has moved on (the Unit 5 test, put back a week,
+  // 2026-12-14), and the tracker can lag behind the class (the next unit).
+  const units = [];
+  for (let u = def + 1; u >= 1 && units.length < 5; u--) if (testLessons(u).length) units.push(u);
+  const unit = p.unit ?? current?.unit ?? (units.includes(def) ? def : units[0]) ?? def;
 
   const wrap = h('div', { class: 'screen' });
   wrap.append(headerBar('Unit test', { onBack: back }));
@@ -395,6 +397,7 @@ registerScreen('testdate', (params) => {
   }
   return wrap;
 });
+const times = (n) => (n === 2 ? 'twice' : `${n} times`);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // The progress line under the Today card: where the class is in the book.

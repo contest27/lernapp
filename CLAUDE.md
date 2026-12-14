@@ -87,6 +87,7 @@ per lesson of the unit, per-lesson result, "tricky ones" round) →
 B12 scratchpad ✓ (2026-12-05; squared paper beside the pad, open by itself on
 written-method questions via `maths/written.js`, a button on all others) →
 B13 big test prep ✓ (2026-12-13; a long round beside the test practice: every lesson
-twice in book order, then a mixed test with word problems; Unit 5: 31 questions) —
+twice in book order, then a mixed test with word problems; Unit 5: 31 questions; a short
+unit takes every share twice, Unit 6: 28, 2026-12-14) —
 open: Units 9–12 (6B) and 6C; each 6B unit is about two school weeks of class time.
 Plan of record: `~/.claude/plans/inherited-crafting-lantern.md`.

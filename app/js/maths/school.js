@@ -296,10 +296,31 @@ function unitTopics(unit) {
   return [...last].map(([topicId, lessonId]) => ({ topicId, lessonId }));
 }
 
-// How many questions the big test prep of a unit has (Unit 5: 18 + 9 + 4 = 31).
-export function longTestCount(unit) {
+// A short unit takes every share of the round several times over, so its big
+// test prep is still a long one: Unit 6 has four lessons and one topic, and a
+// single pass gave 14 questions (2026-12-14, the evening before its test).
+export const LONG_MIN = 25;
+
+function longOnce(unit) {
   const n = testLessons(unit).length;
   return n * LONG_PART1_TIERS.length + n + unitTopics(unit).length * LONG_WORD_PROBLEMS;
+}
+
+// How often each share comes: 1 for Units 4 and 5, 2 for Unit 6.
+export function longReps(unit) {
+  const once = longOnce(unit);
+  return once ? Math.max(1, Math.ceil(LONG_MIN / once)) : 1;
+}
+
+// How many questions the big test prep of a unit has (Unit 5: 18 + 9 + 4 = 31;
+// Unit 6: (8 + 4 + 2) x 2 = 28).
+export function longTestCount(unit) {
+  return longOnce(unit) * longReps(unit);
+}
+
+// How many part-1 questions each lesson gets (Unit 5: 2, Unit 6: 4).
+export function longPerLesson(unit) {
+  return LONG_PART1_TIERS.length * longReps(unit);
 }
 
 // The question specs of a round: { id, tier, section, topic? }.
@@ -314,10 +335,15 @@ function testSpecs(rng, unit, lessonIds, long) {
     for (const id of shuffle(rng, lessons)) specs.push({ id, tier: TEST_TIER });
     return specs;
   }
-  for (const id of lessons) for (const tier of LONG_PART1_TIERS) specs.push({ id, tier, section: 1 });
-  const mixed = lessons.map((id) => ({ id, tier: TEST_TIER, section: 2 }));
+  // Part 1 builds up inside each lesson: the easy ones first (Unit 6: 1, 1, 2, 2).
+  const k = longReps(unit);
+  for (const id of lessons) {
+    for (const tier of LONG_PART1_TIERS) for (let i = 0; i < k; i++) specs.push({ id, tier, section: 1 });
+  }
+  const mixed = [];
+  for (let i = 0; i < k; i++) for (const id of lessons) mixed.push({ id, tier: TEST_TIER, section: 2 });
   for (const { topicId, lessonId } of unitTopics(unit)) {
-    for (let i = 0; i < LONG_WORD_PROBLEMS; i++) {
+    for (let i = 0; i < LONG_WORD_PROBLEMS * k; i++) {
       mixed.push({ id: lessonId, tier: WORD_PROBLEM_TIER, section: 2, topic: topicId });
     }
   }

@@ -909,6 +909,28 @@ async function run() {
     eq([e.kind, e.unit, e.long, e.weak, e.total], ['test', 5, true, ['u05-l05'], 31]);
   });
 
+  test('big test prep: a short unit takes every share twice (Unit 6: 28 questions)', () => {
+    const slice = trackerSlice();
+    const lessons = mods.lessons.lessonsOfUnit(6).map((l) => l.id);
+    eq(lessons.length, 4);
+    eq([S.longReps(6), S.longTestCount(6), S.longPerLesson(6)], [2, 28, 4], '(8 + 4 + 2) x 2');
+    eq([S.longReps(5), S.longReps(4), S.longPerLesson(5)], [1, 1, 2], 'Units 4 and 5 stay as they were');
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = S.buildTestSession(slice, dayKeyToday(), makeRng(seed), 6, null, { long: true });
+      eq(s.items.length, 28);
+      const p1 = s.items.slice(0, 16), p2 = s.items.slice(16);
+      ok(p1.every((i) => i.section === 1) && p2.every((i) => i.section === 2), 'two parts, in order');
+      eq(p1.map((i) => [i.lessonId, i.q.tier]), lessons.flatMap((id) => [[id, 1], [id, 1], [id, 2], [id, 2]]), 'part 1: book order, two easy, two standard');
+      const plain = p2.filter((i) => !i.word), word = p2.filter((i) => i.word);
+      eq(plain.map((i) => i.lessonId).sort(), lessons.flatMap((id) => [id, id]), 'part 2: every lesson twice');
+      ok(plain.every((i) => i.q.tier === S.TEST_TIER), 'at the standard tier');
+      eq(word.length, 4, 'four word problems from the one topic');
+      ok(word.every((i) => i.topicId === 'u06-position' && i.lessonId === 'u06-l04' && i.q.tier === S.WORD_PROBLEM_TIER));
+      eq(new Set(s.items.map((i) => i.q.prompt + (i.q.svg ?? ''))).size, 28, `seed ${seed}: no question twice`);
+      for (const it of s.items) ok(checkAnswer(it.q, correctInput(it.q)).ok, `${it.lessonId}: rejects its own answer`);
+    }
+  });
+
   // ==================== C4. SCRATCHPAD (B12, maths/written.js + ui/scratchpad.js) ====================
 
   const fr = (n, d) => `<span class="frac"><b>${n}</b><i>${d}</i></span>`;

@@ -207,6 +207,15 @@ Project-scope memory. Cross-project lessons go to `~/.claude/MEMORY.md`.
   The test-date screen now offers the current unit and the two before it, so a
   test that comes after the class has moved on can still be entered.
 
+- **2026-12-14 — B13 for a short unit.** The Unit 6 test (position and
+  direction) is on Tuesday 15 Dec. Unit 6 has four lessons and one topic, so
+  one pass of the big round gave 14 questions. `longReps(unit)` now repeats
+  every share until the round reaches `LONG_MIN` = 25: Unit 6 takes each share
+  twice (part 1: tiers 1, 1, 2, 2 per lesson; part 2: every lesson twice plus
+  4 word problems) = 28; Units 4 and 5 stay at 39 and 31. The test-date screen
+  offers up to five units from the one after the tracker's downwards, since the
+  tracker can lag behind the class (it stood at U5 L9 while the class wrote U6).
+
 ## Learnings
 
 - (Inherited, still binding here: `Object.assign` on nested state drops new
